@@ -5,22 +5,40 @@ import (
 )
 
 func Raycast(m Map, c CamPos, angle float64) float64 {
-	const step = 0.01
+	dirX := math.Cos(angle)
+	dirY := math.Sin(angle)
 
-	x, y := c.X, c.Y
-	dx := math.Cos(angle) * step
-	dy := math.Sin(angle) * step
-	distance := 0.0
+	mapX, mapY := int(c.X), int(c.Y)
+
+	deltaX := math.Abs(1 / dirX)
+	deltaY := math.Abs(1 / dirY)
+
+	stepX, sideX := 1, (float64(mapX)+1-c.X)*deltaX
+	if dirX < 0 {
+		stepX, sideX = -1, (c.X-float64(mapX))*deltaX
+	}
+	stepY, sideY := 1, (float64(mapY)+1-c.Y)*deltaY
+	if dirY < 0 {
+		stepY, sideY = -1, (c.Y-float64(mapY))*deltaY
+	}
 
 	for {
-		x += dx
-		y += dy
-		distance += step
+		var distance float64
 
-		if x < 0 || y < 0 || int(y) >= len(m) || int(x) >= len(m[int(y)]) {
+		if sideX < sideY {
+			distance = sideX
+			sideX += deltaX
+			mapX += stepX
+		} else {
+			distance = sideY
+			sideY += deltaY
+			mapY += stepY
+		}
+
+		if mapX < 0 || mapY < 0 || mapY >= len(m) || mapX >= len(m[mapY]) {
 			return distance
 		}
-		if m[int(y)][int(x)] == '#' {
+		if m[mapY][mapX] == '#' {
 			return distance
 		}
 	}

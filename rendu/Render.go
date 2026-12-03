@@ -6,40 +6,72 @@ import (
 	"strings"
 )
 
-func draw_pixel(row, wall, height int, dist float64) Color {
-	top := (height - wall) / 2
-	if row < top {
-		return Color{R: 40, G: 40, B: 80}
-	}
-	if row < top+wall {
-		shade := 1 / (1 + dist*0.2)
-		red := uint8(170 * shade)
-		green := uint8(80 * shade)
-		blue := uint8(80 * shade)
-		return Color{R: red, G: green, B: blue}
-	}
-	return Color{R: 70, G: 70, B: 70}
+type column struct {
+	cos, sin   float64
+	correction float64
+	dist       float64
+	u          float64
 }
 
-func Render(m Map, c CamPos, width, height int) string {
-	walls := make([]int, width)
-	dist := make([]float64, width)
+func shade(c Color, dist float64) Color {
+	k := 1 / (1 + dist*0.2)
+	return Color{R: uint8(float64(c.R) * k), G: uint8(float64(c.G) * k), B: uint8(float64(c.B) * k)}
+}
+
+func draw_pixel(row, height int, focal float64, col column, c CamPos, tex Textures) Color {
+	p := float64(row) + 0.5
+	wall := focal / col.dist
+	top := (float64(height) - wall) / 2
+
+	if p >= top && p < top+wall {
+		return shade(tex.Wall.at(col.u, (p-top)/wall), col.dist)
+	}
+
+	dist := focal / (2 * math.Abs(p-float64(height)/2))
+	ray := dist / col.correction
+	x := c.X + col.cos*ray
+	y := c.Y + col.sin*ray
+
+	if p < top {
+		return shade(tex.Ceiling.at(x, y), dist)
+	}
+	return shade(tex.Floor.at(x, y), dist)
+}
+
+func Render(m Map, c CamPos, tex Textures, width, height int) string {
+	columns := make([]column, width)
 	fov := math.Pi / 3
-	start_fov := c.Angle - fov/2
+	half := math.Tan(fov / 2)
+	focal := float64(width) / 2 / half
 	pixel_height := height * 2
 
-	for col := 0; col < width; col++ {
-		cur_angle := start_fov + fov*float64(col)/float64(width)
+	for i := range columns {
+		screen_x := 2*(float64(i)+0.5)/float64(width) - 1
+		cur_angle := c.Angle + math.Atan(screen_x*half)
 		distance := Raycast(m, c, cur_angle)
-		dist[col] = distance * math.Cos(cur_angle-c.Angle)
-		walls[col] = min(int(float64(pixel_height)/dist[col]), pixel_height)
+
+		col := column{
+			cos:        math.Cos(cur_angle),
+			sin:        math.Sin(cur_angle),
+			correction: math.Cos(cur_angle - c.Angle),
+		}
+		col.dist = distance * col.correction
+
+		x := c.X + col.cos*distance
+		y := c.Y + col.sin*distance
+		if math.Abs(x-math.Round(x)) < math.Abs(y-math.Round(y)) {
+			col.u = y
+		} else {
+			col.u = x
+		}
+		columns[i] = col
 	}
 
 	var b strings.Builder
 	for row := 0; row < height; row++ {
-		for col := 0; col < width; col++ {
-			up := draw_pixel(row*2, walls[col], pixel_height, dist[col])
-			down := draw_pixel(row*2+1, walls[col], pixel_height, dist[col])
+		for _, col := range columns {
+			up := draw_pixel(row*2, pixel_height, focal, col, c, tex)
+			down := draw_pixel(row*2+1, pixel_height, focal, col, c, tex)
 			fmt.Fprintf(&b, "\x1b[38;2;%d;%d;%dm\x1b[48;2;%d;%d;%dm▀",
 				up.R, up.G, up.B, down.R, down.G, down.B)
 		}
