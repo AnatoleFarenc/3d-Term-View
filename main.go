@@ -16,7 +16,8 @@ func main() {
 		fmt.Println(line)
 	}
 
-	cam := rendu.CamPos{X: 4.5, Y: 3.5, Angle: -math.Pi / 2}
+	cam := rendu.CamPos{X: 4.5, Y: 3.5, Angle: math.Pi / 2}
 
 	fmt.Print(rendu.Render(m, cam, 80, 24))
+
 }
