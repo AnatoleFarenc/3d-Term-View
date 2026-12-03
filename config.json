@@ -1,0 +1,15 @@
+{
+  "map": "maps/donjon.txt",
+  "camera": { "x": 4.5, "y": 3.5, "angle": 90 },
+  "screen": { "width": 320, "height": 96 },
+  "movement": { "step": 0.25, "turn": 10 },
+  "fov": 60,
+  "shading": 0.2,
+  "floor": "textures/sol.png",
+  "ceiling": "textures/plafond.png",
+  "tiles": {
+    "#": { "wall": "textures/mur.png" },
+    ".": {},
+    "T": { "sprite": "pngegg.png", "height": 0.45 }
+  }
+}

@@ -4,7 +4,7 @@ import (
 	"math"
 )
 
-func Raycast(m Map, c CamPos, angle float64) float64 {
+func (cfg *Config) raycast(m Map, c CamPos, angle float64) (float64, *Texture) {
 	dirX := math.Cos(angle)
 	dirY := math.Sin(angle)
 
@@ -36,10 +36,10 @@ func Raycast(m Map, c CamPos, angle float64) float64 {
 		}
 
 		if mapX < 0 || mapY < 0 || mapY >= len(m) || mapX >= len(m[mapY]) {
-			return distance
+			return distance, nil
 		}
-		if m[mapY][mapX] == '#' {
-			return distance
+		if wall := cfg.tiles[m[mapY][mapX]].wall; wall != nil {
+			return distance, wall
 		}
 	}
 }
