@@ -38,14 +38,12 @@ The image size is set with `screen` in `config.json`. `width` is a number of ter
 | Size | Setting | Terminal needed | Use |
 |---|---|---|---|
 | Small | `"screen": { "width": 80, "height": 24 }` | 80 × 25 | standard terminal window, coarse image |
-| Medium | `"screen": { "width": 160, "height": 48 }` | 160 × 49 | good balance between detail and comfort |
-| Large (default) | `"screen": { "width": 320, "height": 96 }` | 320 × 97 | most detailed, requires zooming out |
-
-These three sizes keep the same proportions.
+| Default | `"screen": { "width": 168, "height": 40 }` | 168 × 41 | fits most formats: a maximized window, with little or no zooming out |
+| Large | `"screen": { "width": 320, "height": 96 }` | 320 × 97 | most detailed, requires zooming out |
 
 ### Zooming out
 
-A terminal does not usually show 320 columns at its normal font size. Zooming out makes the characters smaller, so more of them fit in the window. Do it **before** starting the demo, with the window maximized.
+A terminal does not usually show 168 columns, let alone 320, in a small window or at a large font size. Zooming out makes the characters smaller, so more of them fit in the window. Do it **before** starting the demo, with the window maximized.
 
 | Terminal | Zoom out | Zoom back in |
 |---|---|---|
@@ -112,7 +110,7 @@ A map character must be a single ASCII character. `chest.png` is only an example
 
 ### Adding an entity
 
-An entity is a sprite that is not tied to a map cell, for example an enemy or a moving obstacle. Each one has a unique name:
+An entity is a sprite that is not tied to a map cell, for example an enemy or a moving obstacle. Entities are **not** declared in the map file: they need no character and no entry in `tiles`, only an entry in `entities` in the configuration file, which gives their position. Each one has a unique name:
 
 ```json
 "entities": {
@@ -178,15 +176,70 @@ Your project needs its own configuration file, map and textures (see [The map](#
 
 To move the camera, change `cam.X`, `cam.Y` and `cam.Angle` (in radians), then call `Render` again. `cfg.Walkable(m, x, y)` tells whether a point is free floor. `main.go` shows a full keyboard loop.
 
-Entities are drawn by `Render` and can be found by name:
+### Using entities
+
+Entities are declared in the configuration file (see [Adding an entity](#adding-an-entity)) and loaded by `LoadConfig` into `cfg.Entities`.
+
+**The library does not move or refresh anything by itself.** `Render` draws the entities where they are when it is called. To see them move, your program needs a loop that moves them, then calls `Render` again:
 
 ```go
-if table, ok := cfg.Entities["table"]; ok {
-	cfg.MoveEntity(m, table, 3.5, 5.5) // false if the map does not allow it
+package main
+
+import (
+	"fmt"
+	"log"
+	"time"
+
+	"github.com/AnatoleFarenc/3d-Term-View/rendu"
+)
+
+const tick = 100 * time.Millisecond
+
+func main() {
+	cfg, err := rendu.LoadConfig("config.json")
+	if err != nil {
+		log.Fatal(err)
+	}
+	m, err := cfg.LoadMap(cfg.Map)
+	if err != nil {
+		log.Fatal(err)
+	}
+	cam := cfg.Camera.CamPos()
+
+	ticker := time.NewTicker(tick)
+	defer ticker.Stop()
+
+	fmt.Print("\x1b[2J") // clear the screen once
+	for range ticker.C {
+		for _, e := range cfg.Entities {
+			x, y := e.NextPatrolStep(tick.Seconds())
+			cfg.MoveEntity(m, e, x, y)
+		}
+		fmt.Print("\x1b[H", cfg.Render(m, cam, cfg.Screen.Width, cfg.Screen.Height))
+	}
 }
 ```
 
-`MoveEntity` only checks the destination, so it can jump over a wall. `cfg.Entities.Blocks(x, y)` tells whether an entity covers a point; `Walkable` only looks at the map. `e.NextPatrolStep(seconds)` returns the next position of a patrol, to pass to `MoveEntity`.
+Press `Ctrl` + `C` to stop it.
+
+To move one entity yourself, for example an enemy with its own behaviour, find it by name:
+
+```go
+if table, ok := cfg.Entities["table"]; ok {
+	cfg.MoveEntity(m, table, table.X+0.1, table.Y)
+}
+```
+
+| Function | Purpose |
+|---|---|
+| `cfg.MoveEntity(m, e, x, y)` | moves the entity; returns `false` and does nothing if the destination is not free floor on the map |
+| `e.NextPatrolStep(seconds)` | returns the next position of a patrol, without moving the entity; an entity without `to` stays where it is |
+| `cfg.Entities.Blocks(x, y)` | tells whether an entity covers a point |
+| `e.Covers(x, y, margin)` | same for one entity, enlarged by `margin` |
+
+Collisions are up to your program: `Walkable` only looks at the map, so check `Blocks` as well before moving the camera. `MoveEntity` only checks the destination, so a long move can jump over a wall, and it ignores the camera and the other entities.
+
+If your program also reads the keyboard, reading blocks until a key is pressed, which would freeze the entities. Read the keys in a goroutine that sends them to a channel, and `select` between that channel and the ticker. Keep moving and rendering in the same goroutine, or protect the entities with a mutex. `main.go` is a complete example.
 
 ## Layout
 
