@@ -3,10 +3,10 @@ package main
 import (
 	"bufio"
 	"fmt"
+	"github.com/AnatoleFarenc/3d-Term-View/rendu"
 	"math"
 	"os"
 	"os/exec"
-	"rend3d/rendu"
 	"strings"
 )
 

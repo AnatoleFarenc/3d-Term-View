@@ -1,6 +1,6 @@
 # 3d-Term-View
 
-A small 3D rendering engine for the terminal, written in Go using only the standard library. It shows a first-person view of a map described in a text file.
+A small 3D rendering library for the terminal, written in Go using only the standard library. It renders a first-person view of a map described in a text file. Import the `rendu` package in your own program, or run the included demo.
 
 - Raycasting with the DDA algorithm
 - Textured walls, floor and ceiling, darkened with distance
@@ -108,33 +108,50 @@ Paths are relative to the folder of the configuration file. An unknown key cause
 
 A map character must be a single ASCII character. `chest.png` is only an example: the file is not provided.
 
-## Using the engine
+## Using the library
 
-The `rendu` package does not read the keyboard or print anything: it returns a string.
+Add the module to your project:
 
-```go
-cfg, err := rendu.LoadConfig("config.json")
-if err != nil {
-	return err
-}
-m, err := cfg.LoadMap(cfg.Map)
-if err != nil {
-	return err
-}
-cam := rendu.CamPos{X: 4.5, Y: 3.5, Angle: -math.Pi / 2} // angle in radians
-fmt.Print(cfg.Render(m, cam, 80, 24))
+```sh
+go get github.com/AnatoleFarenc/3d-Term-View
 ```
 
-`cfg.Walkable(m, x, y)` tells whether a point is free floor.
+The `rendu` package does not read the keyboard or print anything: it returns a string, and your program decides when to display it. A complete program:
 
-The module is named `rend3d`. To import it from another project, first rename it to `github.com/AnatoleFarenc/3d-Term-View` in `go.mod` and in the imports, or use a `replace` directive.
+```go
+package main
+
+import (
+	"fmt"
+	"log"
+
+	"github.com/AnatoleFarenc/3d-Term-View/rendu"
+)
+
+func main() {
+	cfg, err := rendu.LoadConfig("config.json")
+	if err != nil {
+		log.Fatal(err)
+	}
+	m, err := cfg.LoadMap(cfg.Map)
+	if err != nil {
+		log.Fatal(err)
+	}
+	cam := cfg.Camera.CamPos()           // starting position from config.json
+	fmt.Print(cfg.Render(m, cam, 80, 24)) // 80 columns, 24 lines
+}
+```
+
+Your project needs its own configuration file, map and textures (see [The map](#the-map) and [Configuration](#configuration)).
+
+To move the camera, change `cam.X`, `cam.Y` and `cam.Angle` (in radians), then call `Render` again. `cfg.Walkable(m, x, y)` tells whether a point is free floor. `main.go` shows a full keyboard loop.
 
 ## Layout
 
 | Path | Content |
 |---|---|
 | `main.go` | demo: keyboard and movement |
-| `rendu/` | the engine |
+| `rendu/` | the library |
 | `maps/` | maps |
 | `textures/`, `pngegg.png` | images |
 
