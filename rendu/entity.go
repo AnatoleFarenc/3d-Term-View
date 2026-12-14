@@ -14,8 +14,8 @@ type Entity struct {
 	// Radius is half the side of the square that the entity blocks.
 	Radius float64 `json:"radius"`
 	// To is the other end of the patrol, which starts at X, Y. Speed is in cells per second.
-	To    *Point  `json:"to"`
-	Speed float64 `json:"speed"`
+	To    *Point  `json:"to,omitempty"`
+	Speed float64 `json:"speed,omitempty"`
 
 	tex       *Texture
 	start     Point

@@ -32,6 +32,48 @@ To use another configuration file: `go run . other.json`.
 | `x` | remove the last table you put |
 | `q` | quit |
 
+## Scene editor
+
+`editor/` is a terminal program that builds scenes: a map and its configuration file.
+
+```sh
+go run ./editor              # scenes of the scenes/ folder
+go run ./editor config.json  # edit one configuration file
+go run . scenes/myroom/config.json  # play a scene
+```
+
+Run it from the root of the repository: it lists the PNG images found there, and new scenes use `textures/`.
+
+The first screen is a tree of folders and scenes. A scene is a folder with a `config.json` and a `map.txt`.
+
+| Key | Action in the tree |
+|---|---|
+| Enter | open a scene, or open and close a folder |
+| `n` / `f` | new scene / new folder |
+| `r` / `c` / `x` | rename / duplicate / delete |
+| `q` | quit |
+
+| Key | Action in a scene |
+|---|---|
+| arrows | move the cursor |
+| space | paint the cell with the brush (`1`–`9` or Tab to choose it) |
+| `r` | rectangle: once on each corner |
+| `t` | create or change a tile type (wall, sprite or floor) |
+| `e` / `x` | create or change / delete an entity |
+| `m` | move an entity: once on it, once on the destination |
+| `o` | patrol: once on the entity, once on the other end |
+| `c` / `d` | put the camera here / turn it |
+| `L` / `l`, `H` / `h` | make the map wider / narrower, taller / shorter |
+| `g` | resize the map to an exact size |
+| `+` / `-` | zoom the map in / out |
+| `v` | walk in the scene in 3D |
+| `u` / `s` | undo / save |
+| `q` | back |
+
+When `t` or `e` asks for an image, the first choice imports one from anywhere on the disk: a PNG, JPEG or GIF file is copied as PNG into `textures/` (walls) or `sprites/` (objects and entities). Transparency is what gives a sprite its shape, so prefer a PNG with a transparent background.
+
+Saved scenes refer to images with relative paths: if you move a scene to another depth, its paths break. Screen size, movement, field of view and shading are edited by hand in `config.json`.
+
 ## Screen size
 
 The image size is set with `screen` in `config.json`. `width` is a number of terminal columns and `height` a number of terminal lines. The demo needs one extra line for the help text.
@@ -278,6 +320,7 @@ If your program also reads the keyboard, reading blocks until a key is pressed, 
 |---|---|
 | `main.go` | demo: keyboard and movement |
 | `rendu/` | the library |
+| `editor/` | scene editor |
 | `maps/` | maps |
 | `textures/`, `pngegg.png` | images |
 

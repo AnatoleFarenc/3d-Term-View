@@ -7,6 +7,7 @@ import (
 	"math"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"time"
 )
@@ -114,7 +115,12 @@ func spawn(cfg *rendu.Config, m rendu.Map, cam rendu.CamPos, name string) (bool,
 	if !cfg.Walkable(m, x, y) || cfg.Entities.Blocks(x, y) {
 		return false, nil
 	}
-	err := cfg.AddEntity(name, rendu.Entity{Sprite: "pngegg.png", X: x, Y: y, Height: 0.45, Radius: 0.3})
+	// Absolute, so that it is not searched next to the configuration file.
+	sprite, err := filepath.Abs("pngegg.png")
+	if err != nil {
+		return false, err
+	}
+	err = cfg.AddEntity(name, rendu.Entity{Sprite: sprite, X: x, Y: y, Height: 0.45, Radius: 0.3})
 	return err == nil, err
 }
 

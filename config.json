@@ -10,11 +10,11 @@
   "tiles": {
     "#": { "wall": "textures/mur.png" },
     ".": {},
-    "T": { "sprite": "pngegg.png", "height": 0.45 }
+    "T": { "sprite": "sprites/table.png", "height": 0.45 }
   },
   "entities": {
     "table": {
-      "sprite": "pngegg.png",
+      "sprite": "sprites/table.png",
       "x": 2.5,
       "y": 5.5,
       "to": { "x": 4.5, "y": 5.5 },

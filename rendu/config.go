@@ -18,7 +18,7 @@ type Config struct {
 	Floor    string          `json:"floor"`
 	Ceiling  string          `json:"ceiling"`
 	Tiles    map[string]Tile `json:"tiles"`
-	Entities Entities        `json:"entities"`
+	Entities Entities        `json:"entities,omitempty"`
 
 	floor, ceiling Texture
 	tiles          map[byte]tile
@@ -43,9 +43,9 @@ type MovementConfig struct {
 }
 
 type Tile struct {
-	Wall   string  `json:"wall"`
-	Sprite string  `json:"sprite"`
-	Height float64 `json:"height"`
+	Wall   string  `json:"wall,omitempty"`
+	Sprite string  `json:"sprite,omitempty"`
+	Height float64 `json:"height,omitempty"`
 }
 
 type tile struct {
