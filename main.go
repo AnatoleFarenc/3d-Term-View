@@ -47,6 +47,8 @@ func run() error {
 
 	cam := cfg.Camera.CamPos()
 	turn := cfg.Movement.Turn * math.Pi / 180
+	var spawned []string
+	count := 0
 	keys := make(chan string)
 	keyErr := make(chan error, 1)
 	go func() {
@@ -66,7 +68,7 @@ func run() error {
 	fmt.Print("\x1b[2J")
 	for {
 		fmt.Print("\x1b[H", cfg.Render(m, cam, cfg.Screen.Width, cfg.Screen.Height))
-		fmt.Print("Flèches : avancer, reculer, tourner. q : quitter.")
+		fmt.Print("Flèches : bouger. a : poser. x : retirer. q : quitter.")
 
 		select {
 		case <-ticker.C:
@@ -83,12 +85,37 @@ func run() error {
 				cam.Angle -= turn
 			case "right":
 				cam.Angle += turn
+			case "add":
+				name := fmt.Sprintf("spawn%d", count+1)
+				added, err := spawn(cfg, m, cam, name)
+				if err != nil {
+					return err
+				}
+				if added {
+					spawned = append(spawned, name)
+					count++
+				}
+			case "remove":
+				if last := len(spawned) - 1; last >= 0 {
+					delete(cfg.Entities, spawned[last])
+					spawned = spawned[:last]
+				}
 			case "quit":
 				fmt.Println()
 				return nil
 			}
 		}
 	}
+}
+
+// spawn puts a table one cell in front of the player, if there is room.
+func spawn(cfg *rendu.Config, m rendu.Map, cam rendu.CamPos, name string) (bool, error) {
+	x, y := cam.X+math.Cos(cam.Angle), cam.Y+math.Sin(cam.Angle)
+	if !cfg.Walkable(m, x, y) || cfg.Entities.Blocks(x, y) {
+		return false, nil
+	}
+	err := cfg.AddEntity(name, rendu.Entity{Sprite: "pngegg.png", X: x, Y: y, Height: 0.45, Radius: 0.3})
+	return err == nil, err
 }
 
 // An entity waits instead of walking into the player.
@@ -126,6 +153,12 @@ func readKey(keyboard *bufio.Reader) (string, error) {
 	}
 	if b == 'q' || b == 3 {
 		return "quit", nil
+	}
+	switch b {
+	case 'a':
+		return "add", nil
+	case 'x':
+		return "remove", nil
 	}
 	if b != 0x1b {
 		return "", nil

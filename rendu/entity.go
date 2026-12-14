@@ -1,6 +1,9 @@
 package rendu
 
-import "math"
+import (
+	"fmt"
+	"math"
+)
 
 // Entity is a sprite with a free position, unlike the sprites of the map tiles.
 type Entity struct {
@@ -40,6 +43,38 @@ func (entities Entities) Blocks(x, y float64) bool {
 		}
 	}
 	return false
+}
+
+// AddEntity adds a copy of the entity to cfg.Entities, where it starts at its X, Y.
+// The name must not be taken. The position is not checked against the map.
+// To remove an entity, use delete(cfg.Entities, name).
+func (cfg *Config) AddEntity(name string, e Entity) error {
+	if _, taken := cfg.Entities[name]; taken {
+		return fmt.Errorf("entity %q: already exists", name)
+	}
+	if err := cfg.prepare(&e); err != nil {
+		return fmt.Errorf("entity %q: %w", name, err)
+	}
+	cfg.Entities[name] = &e
+	return nil
+}
+
+// prepare checks an entity and sets what Render and the patrol need.
+func (cfg *Config) prepare(e *Entity) error {
+	if e.Height <= 0 {
+		return fmt.Errorf("needs a positive height")
+	}
+	if e.Radius < 0 || e.Speed < 0 {
+		return fmt.Errorf("radius and speed must not be negative")
+	}
+	tex, err := cfg.texture(e.Sprite)
+	if err != nil {
+		return err
+	}
+	e.tex = tex
+	e.start = Point{X: e.X, Y: e.Y}
+	e.returning = false
+	return nil
 }
 
 // MoveEntity places the entity at x, y, unless the map does not allow it.

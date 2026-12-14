@@ -29,6 +29,8 @@ To use another configuration file: `go run . other.json`.
 |---|---|
 | Up / Down arrow | move forward / backward |
 | Left / Right arrow | turn |
+| `a` | put a table in front of you |
+| `x` | remove the last table you put |
 | `q` | quit |
 
 ## Screen size
@@ -230,8 +232,38 @@ if table, ok := cfg.Entities["table"]; ok {
 }
 ```
 
+#### Creating and removing entities
+
+`AddEntity` creates an entity while the program runs. It takes the same settings as the configuration file, and the name must be free:
+
+```go
+err := cfg.AddEntity("goblin", rendu.Entity{
+	Sprite: "pngegg.png", // relative to the folder of the configuration file
+	X:      6.5,
+	Y:      3.5,
+	Height: 0.6,
+	Radius: 0.3,
+	To:     &rendu.Point{X: 2.5, Y: 3.5}, // optional patrol
+	Speed:  1,
+})
+if err != nil {
+	log.Fatal(err) // name taken, bad value or unreadable image
+}
+```
+
+`cfg.Entities` is a Go map, so removing an entity is:
+
+```go
+delete(cfg.Entities, "goblin") // does nothing if there is no such name
+```
+
+Always create entities with `AddEntity`: one put directly in the map has no image, and `Render` would crash. `AddEntity` does not check the position, so call `cfg.Walkable` and `cfg.Entities.Blocks` first if it matters. Each image file is read once, however many entities use it.
+
+#### Functions
+
 | Function | Purpose |
 |---|---|
+| `cfg.AddEntity(name, e)` | creates an entity; returns an error if it cannot |
 | `cfg.MoveEntity(m, e, x, y)` | moves the entity; returns `false` and does nothing if the destination is not free floor on the map |
 | `e.NextPatrolStep(seconds)` | returns the next position of a patrol, without moving the entity; an entity without `to` stays where it is |
 | `cfg.Entities.Blocks(x, y)` | tells whether an entity covers a point |

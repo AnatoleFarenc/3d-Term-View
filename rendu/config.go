@@ -22,6 +22,8 @@ type Config struct {
 
 	floor, ceiling Texture
 	tiles          map[byte]tile
+	dir            string
+	textures       map[string]*Texture
 }
 
 type CameraConfig struct {
@@ -88,33 +90,15 @@ func (cfg *Config) load(dir string) error {
 		return fmt.Errorf("shading must not be negative")
 	}
 
-	resolve := func(path string) string {
-		if path == "" || filepath.IsAbs(path) {
-			return path
-		}
-		return filepath.Join(dir, path)
-	}
-	cfg.Map = resolve(cfg.Map)
+	cfg.dir = dir
+	cfg.textures = map[string]*Texture{}
+	cfg.Map = cfg.resolve(cfg.Map)
 
-	loaded := map[string]*Texture{}
-	texture := func(path string) (*Texture, error) {
-		path = resolve(path)
-		if t, ok := loaded[path]; ok {
-			return t, nil
-		}
-		t, err := LoadTexture(path)
-		if err != nil {
-			return nil, err
-		}
-		loaded[path] = &t
-		return &t, nil
-	}
-
-	floor, err := texture(cfg.Floor)
+	floor, err := cfg.texture(cfg.Floor)
 	if err != nil {
 		return fmt.Errorf("floor: %w", err)
 	}
-	ceiling, err := texture(cfg.Ceiling)
+	ceiling, err := cfg.texture(cfg.Ceiling)
 	if err != nil {
 		return fmt.Errorf("ceiling: %w", err)
 	}
@@ -131,7 +115,7 @@ func (cfg *Config) load(dir string) error {
 
 		t := tile{height: def.Height}
 		if def.Wall != "" {
-			if t.wall, err = texture(def.Wall); err != nil {
+			if t.wall, err = cfg.texture(def.Wall); err != nil {
 				return fmt.Errorf("tile %q: %w", char, err)
 			}
 		}
@@ -139,24 +123,45 @@ func (cfg *Config) load(dir string) error {
 			if def.Height <= 0 {
 				return fmt.Errorf("tile %q: a sprite needs a positive height", char)
 			}
-			if t.sprite, err = texture(def.Sprite); err != nil {
+			if t.sprite, err = cfg.texture(def.Sprite); err != nil {
 				return fmt.Errorf("tile %q: %w", char, err)
 			}
 		}
 		cfg.tiles[char[0]] = t
 	}
 
+	if cfg.Entities == nil {
+		cfg.Entities = Entities{}
+	}
 	for name, e := range cfg.Entities {
-		if e == nil || e.Height <= 0 {
-			return fmt.Errorf("entity %q: needs a positive height", name)
+		if e == nil {
+			return fmt.Errorf("entity %q: is empty", name)
 		}
-		if e.Radius < 0 || e.Speed < 0 {
-			return fmt.Errorf("entity %q: radius and speed must not be negative", name)
-		}
-		if e.tex, err = texture(e.Sprite); err != nil {
+		if err := cfg.prepare(e); err != nil {
 			return fmt.Errorf("entity %q: %w", name, err)
 		}
-		e.start = Point{X: e.X, Y: e.Y}
 	}
 	return nil
+}
+
+// Paths are relative to the folder of the configuration file.
+func (cfg *Config) resolve(path string) string {
+	if path == "" || filepath.IsAbs(path) {
+		return path
+	}
+	return filepath.Join(cfg.dir, path)
+}
+
+// texture loads each file only once.
+func (cfg *Config) texture(path string) (*Texture, error) {
+	path = cfg.resolve(path)
+	if t, ok := cfg.textures[path]; ok {
+		return t, nil
+	}
+	t, err := LoadTexture(path)
+	if err != nil {
+		return nil, err
+	}
+	cfg.textures[path] = &t
+	return &t, nil
 }
