@@ -5,6 +5,7 @@ A small 3D rendering library for the terminal, written in Go using only the stan
 - Raycasting with the DDA algorithm
 - Textured walls, floor and ceiling, darkened with distance
 - Objects drawn as sprites that always face the camera
+- Entities: sprites with a free position that can move
 - 24-bit color output using the `▀` character (2 pixels per character)
 - Map, textures and settings defined in a JSON file
 
@@ -88,6 +89,7 @@ The `config.json` file:
 | `shading` | darkening with distance (0 = none) |
 | `floor`, `ceiling` | PNG textures for the floor and ceiling |
 | `tiles` | meaning of each map character |
+| `entities` | movable sprites, by name (optional) |
 
 Paths are relative to the folder of the configuration file. An unknown key causes an error.
 
@@ -107,6 +109,36 @@ Paths are relative to the folder of the configuration file. An unknown key cause
 - `{}`: empty floor
 
 A map character must be a single ASCII character. `chest.png` is only an example: the file is not provided.
+
+### Adding an entity
+
+An entity is a sprite that is not tied to a map cell, for example an enemy or a moving obstacle. Each one has a unique name:
+
+```json
+"entities": {
+  "table": {
+    "sprite": "pngegg.png",
+    "x": 2.5, "y": 5.5,
+    "to": { "x": 4.5, "y": 5.5 },
+    "speed": 1,
+    "height": 0.45,
+    "radius": 0.5
+  }
+}
+```
+
+| Key | Purpose |
+|---|---|
+| `sprite` | PNG image |
+| `x`, `y` | starting position, in cells |
+| `height` | height in cells (positive) |
+| `radius` | half the side of the square it blocks (0 = can be walked through) |
+| `to` | other end of a back-and-forth patrol (optional) |
+| `speed` | patrol speed, in cells per second |
+
+In the provided configuration, the table goes back and forth in front of the exit of the first room of `maps/donjon.txt`: it blocks the way, then clears it. It stops rather than walk into the player.
+
+Positions are those of one map: if you change `map`, adjust or remove the entities.
 
 ## Using the library
 
@@ -145,6 +177,16 @@ func main() {
 Your project needs its own configuration file, map and textures (see [The map](#the-map) and [Configuration](#configuration)).
 
 To move the camera, change `cam.X`, `cam.Y` and `cam.Angle` (in radians), then call `Render` again. `cfg.Walkable(m, x, y)` tells whether a point is free floor. `main.go` shows a full keyboard loop.
+
+Entities are drawn by `Render` and can be found by name:
+
+```go
+if table, ok := cfg.Entities["table"]; ok {
+	cfg.MoveEntity(m, table, 3.5, 5.5) // false if the map does not allow it
+}
+```
+
+`MoveEntity` only checks the destination, so it can jump over a wall. `cfg.Entities.Blocks(x, y)` tells whether an entity covers a point; `Walkable` only looks at the map. `e.NextPatrolStep(seconds)` returns the next position of a patrol, to pass to `MoveEntity`.
 
 ## Layout
 

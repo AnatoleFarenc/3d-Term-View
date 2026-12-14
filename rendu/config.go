@@ -18,6 +18,7 @@ type Config struct {
 	Floor    string          `json:"floor"`
 	Ceiling  string          `json:"ceiling"`
 	Tiles    map[string]Tile `json:"tiles"`
+	Entities Entities        `json:"entities"`
 
 	floor, ceiling Texture
 	tiles          map[byte]tile
@@ -143,6 +144,19 @@ func (cfg *Config) load(dir string) error {
 			}
 		}
 		cfg.tiles[char[0]] = t
+	}
+
+	for name, e := range cfg.Entities {
+		if e == nil || e.Height <= 0 {
+			return fmt.Errorf("entity %q: needs a positive height", name)
+		}
+		if e.Radius < 0 || e.Speed < 0 {
+			return fmt.Errorf("entity %q: radius and speed must not be negative", name)
+		}
+		if e.tex, err = texture(e.Sprite); err != nil {
+			return fmt.Errorf("entity %q: %w", name, err)
+		}
+		e.start = Point{X: e.X, Y: e.Y}
 	}
 	return nil
 }

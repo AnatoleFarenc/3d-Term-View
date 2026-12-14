@@ -17,29 +17,33 @@ func (cfg *Config) findSprites(m Map, c CamPos, focal float64, width, height int
 	var sprites []sprite
 	cos, sin := math.Cos(c.Angle), math.Sin(c.Angle)
 
+	add := func(tex *Texture, x, y, size float64) {
+		ox, oy := x-c.X, y-c.Y
+		front := ox*cos + oy*sin
+		side := -ox*sin + oy*cos
+		if front < nearLimit {
+			return
+		}
+
+		s := sprite{tex: tex, dist: front}
+		s.height = size * focal / front
+		s.width = s.height * tex.ratio()
+		s.left = float64(width)/2 + side*focal/front - s.width/2
+		floor := float64(height)/2 + 0.5*focal/front
+		s.top = floor - s.height
+		sprites = append(sprites, s)
+	}
+
 	for row, line := range m {
 		for col, cell := range line {
 			def := cfg.tiles[byte(cell)]
-			if def.sprite == nil {
-				continue
+			if def.sprite != nil {
+				add(def.sprite, float64(col)+0.5, float64(row)+0.5, def.height)
 			}
-			ox := float64(col) + 0.5 - c.X
-			oy := float64(row) + 0.5 - c.Y
-
-			front := ox*cos + oy*sin
-			side := -ox*sin + oy*cos
-			if front < nearLimit {
-				continue
-			}
-
-			s := sprite{tex: def.sprite, dist: front}
-			s.height = def.height * focal / front
-			s.width = s.height * def.sprite.ratio()
-			s.left = float64(width)/2 + side*focal/front - s.width/2
-			floor := float64(height)/2 + 0.5*focal/front
-			s.top = floor - s.height
-			sprites = append(sprites, s)
 		}
+	}
+	for _, e := range cfg.Entities {
+		add(e.tex, e.X, e.Y, e.Height)
 	}
 
 	slices.SortFunc(sprites, func(a, b sprite) int {

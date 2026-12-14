@@ -8,11 +8,13 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+	"time"
 )
 
 const (
 	defaultConfig = "config.json"
 	bodyRadius    = 0.2
+	tick          = 100 * time.Millisecond
 )
 
 func main() {
@@ -45,29 +47,58 @@ func run() error {
 
 	cam := cfg.Camera.CamPos()
 	turn := cfg.Movement.Turn * math.Pi / 180
-	keyboard := bufio.NewReader(os.Stdin)
+	keys := make(chan string)
+	keyErr := make(chan error, 1)
+	go func() {
+		keyboard := bufio.NewReader(os.Stdin)
+		for {
+			key, err := readKey(keyboard)
+			if err != nil {
+				keyErr <- err
+				return
+			}
+			keys <- key
+		}
+	}()
+	ticker := time.NewTicker(tick)
+	defer ticker.Stop()
 
 	fmt.Print("\x1b[2J")
 	for {
 		fmt.Print("\x1b[H", cfg.Render(m, cam, cfg.Screen.Width, cfg.Screen.Height))
 		fmt.Print("Flèches : avancer, reculer, tourner. q : quitter.")
 
-		key, err := readKey(keyboard)
-		if err != nil {
+		select {
+		case <-ticker.C:
+			moveEntities(cfg, m, cam, tick.Seconds())
+		case err := <-keyErr:
 			return err
+		case key := <-keys:
+			switch key {
+			case "up":
+				cam = move(cfg, m, cam, cfg.Movement.Step)
+			case "down":
+				cam = move(cfg, m, cam, -cfg.Movement.Step)
+			case "left":
+				cam.Angle -= turn
+			case "right":
+				cam.Angle += turn
+			case "quit":
+				fmt.Println()
+				return nil
+			}
 		}
-		switch key {
-		case "up":
-			cam = move(cfg, m, cam, cfg.Movement.Step)
-		case "down":
-			cam = move(cfg, m, cam, -cfg.Movement.Step)
-		case "left":
-			cam.Angle -= turn
-		case "right":
-			cam.Angle += turn
-		case "quit":
-			fmt.Println()
-			return nil
+	}
+}
+
+// An entity waits instead of walking into the player.
+func moveEntities(cfg *rendu.Config, m rendu.Map, cam rendu.CamPos, seconds float64) {
+	for _, e := range cfg.Entities {
+		x, y := e.NextPatrolStep(seconds)
+		next := *e
+		next.X, next.Y = x, y
+		if !next.Covers(cam.X, cam.Y, bodyRadius) {
+			cfg.MoveEntity(m, e, x, y)
 		}
 	}
 }
@@ -75,11 +106,14 @@ func run() error {
 func move(cfg *rendu.Config, m rendu.Map, cam rendu.CamPos, step float64) rendu.CamPos {
 	dx, dy := math.Cos(cam.Angle), math.Sin(cam.Angle)
 	margin := math.Copysign(bodyRadius, step)
+	free := func(x, y float64) bool {
+		return cfg.Walkable(m, x, y) && !cfg.Entities.Blocks(x, y)
+	}
 
-	if cfg.Walkable(m, cam.X+dx*(step+margin), cam.Y) {
+	if free(cam.X+dx*(step+margin), cam.Y) {
 		cam.X += dx * step
 	}
-	if cfg.Walkable(m, cam.X, cam.Y+dy*(step+margin)) {
+	if free(cam.X, cam.Y+dy*(step+margin)) {
 		cam.Y += dy * step
 	}
 	return cam
