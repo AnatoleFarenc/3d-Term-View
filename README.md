@@ -11,7 +11,6 @@ A small 3D rendering library for the terminal, written in Go using only the stan
 
 ## Requirements
 
-- Go 1.27.4 or later
 - A terminal with 24-bit color support
 - Linux, WSL or macOS for the demo (it reads the keyboard through the `stty` command)
 
